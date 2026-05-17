@@ -13,7 +13,7 @@ function getSessionId() {
 }
 
 export default function ChatWidget() {
-  const { t, API } = useApp();
+  const { t, API, lang } = useApp();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -27,6 +27,23 @@ export default function ChatWidget() {
       setMsgs(r.data);
     } catch {}
   };
+
+  // Auto-greet on first open
+  useEffect(() => {
+    if (!open) return;
+    const greetKey = `rd_chat_greeted_${sessionId}`;
+    if (localStorage.getItem(greetKey)) return;
+    const greetingByLang = {
+      ru: 'Здравствуйте! 👋 Я менеджер ROYALE DRIVE. Подскажите, какое авто вас интересует — мы поможем подобрать и быстро оформим бронь.',
+      en: 'Hello! 👋 I am a ROYALE DRIVE manager. Which car are you interested in? We will help you choose and quickly arrange the booking.',
+      pl: 'Dzień dobry! 👋 Jestem menedżerem ROYALE DRIVE. Jakie auto Państwa interesuje? Pomożemy dobrać i szybko zarezerwujemy.',
+    };
+    const greeting = greetingByLang[lang] || greetingByLang.ru;
+    axios.post(`${API}/chat/greet`, { sessionId, sender: 'admin', name: 'Менеджер', message: greeting })
+      .then(() => { localStorage.setItem(greetKey, '1'); load(); })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, sessionId]);
 
   useEffect(() => {
     if (open) {

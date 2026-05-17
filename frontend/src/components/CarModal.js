@@ -139,6 +139,16 @@ export default function CarModal({ car, onClose }) {
               </label>
             )}
 
+            {car.forTaxi && forTaxi && (
+              <div className="mt-3 p-3 rounded-xl border border-green-500/40 bg-green-500/10 flex items-start gap-2" data-testid="taxi-license-info">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5"><path d="M12 2L4 7v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V7l-8-5z"/><path d="M9 12l2 2 4-4"/></svg>
+                <div className="text-xs">
+                  <div className="font-semibold text-green-300">Лицензия таксомоторных перевозок — Варшава</div>
+                  <div className="text-zinc-400 mt-0.5">Авто оформлено для работы в такси. Включены: страховка пассажиров, лицензионная наклейка, taxi-табло. Цена включает +20% такси-надбавку.</div>
+                </div>
+              </div>
+            )}
+
             <div className="mt-5">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-zinc-400">{days} {t.modal.days}</span>

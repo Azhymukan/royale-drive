@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Crown, Globe, Coins, User, LogOut, Plus, Archive, Inbox, Mail, MessageCircle } from 'lucide-react';
+import { Crown, Globe, Coins, User, LogOut, Plus, Archive, Inbox, Mail, MessageCircle, UserCircle } from 'lucide-react';
 import { useApp } from '../AppContext';
 import { CURRENCIES } from '../i18n';
 
@@ -21,7 +21,7 @@ function playBeep() {
   } catch {}
 }
 
-export default function Header({ onLogin, onAddCar, onArchive, onLeads, onBookings, onChats }) {
+export default function Header({ onLogin, onRegister, onAddCar, onArchive, onLeads, onBookings, onChats, onProfile }) {
   const { t, lang, setLang, currency, setCurrency, user, logout, token, API } = useApp();
   const [unread, setUnread] = useState(0);
   const prevUnread = useRef(0);
@@ -98,8 +98,17 @@ export default function Header({ onLogin, onAddCar, onArchive, onLeads, onBookin
               </button>
               <button onClick={logout} className="btn-ghost flex items-center gap-1.5" data-testid="admin-logout"><LogOut size={14}/>{t.nav.logout}</button>
             </div>
+          ) : user ? (
+            <div className="flex items-center gap-2">
+              <button onClick={onProfile} className="btn-gold flex items-center gap-1.5" data-testid="profile-button">
+                <UserCircle size={14}/>{user.name?.split(' ')[0] || 'Профиль'}
+              </button>
+            </div>
           ) : (
-            <button onClick={onLogin} className="btn-gold flex items-center gap-1.5" data-testid="login-button"><User size={14}/>{t.nav.login}</button>
+            <div className="flex items-center gap-2">
+              <button onClick={onRegister} className="btn-ghost flex items-center gap-1.5" data-testid="register-button"><User size={14}/>Регистрация</button>
+              <button onClick={onLogin} className="btn-gold flex items-center gap-1.5" data-testid="login-button"><User size={14}/>{t.nav.login}</button>
+            </div>
           )}
         </div>
       </div>

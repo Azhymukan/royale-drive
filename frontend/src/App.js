@@ -4,25 +4,29 @@ import Header from './components/Header';
 import Hero from './components/Hero';
 import Catalog from './components/Catalog';
 import CarModal from './components/CarModal';
-import LoginModal from './components/LoginModal';
+import AuthModal from './components/AuthModal';
 import CarForm from './components/CarForm';
 import ArchiveModal from './components/ArchiveModal';
 import ChatWidget from './components/ChatWidget';
 import ChatAdminModal from './components/ChatAdminModal';
+import ProfileModal from './components/ProfileModal';
+import PaymentModal from './components/PaymentModal';
 import Footer from './components/Footer';
 import { AdminListModal } from './components/AdminListModal';
 import './App.css';
 
 function Shell() {
-  const { loadCars, t } = useApp();
+  const { loadCars, t, user, currency } = useApp();
   const [selectedCar, setSelectedCar] = useState(null);
-  const [showLogin, setShowLogin] = useState(false);
+  const [authMode, setAuthMode] = useState(null); // 'login' | 'register' | null
   const [showForm, setShowForm] = useState(false);
   const [editingCar, setEditingCar] = useState(null);
   const [showArchive, setShowArchive] = useState(false);
   const [showBookings, setShowBookings] = useState(false);
   const [showLeads, setShowLeads] = useState(false);
   const [showChats, setShowChats] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [payBooking, setPayBooking] = useState(null); // {id, total, currency}
 
   const archiveCar = async (car) => {
     if (!window.confirm(`Архивировать ${car.name}?`)) return;
@@ -34,7 +38,9 @@ function Shell() {
   return (
     <div className="min-h-screen">
       <Header
-        onLogin={() => setShowLogin(true)}
+        onLogin={() => setAuthMode('login')}
+        onRegister={() => setAuthMode('register')}
+        onProfile={() => setShowProfile(true)}
         onAddCar={() => { setEditingCar(null); setShowForm(true); }}
         onArchive={() => setShowArchive(true)}
         onBookings={() => setShowBookings(true)}
@@ -51,20 +57,41 @@ function Shell() {
       <ChatWidget/>
 
       {selectedCar && <CarModal car={selectedCar} onClose={() => setSelectedCar(null)}/>}
-      {showLogin && <LoginModal onClose={() => setShowLogin(false)}/>}
+      {authMode && <AuthModal defaultTab={authMode} onClose={() => setAuthMode(null)}/>}
+      {showProfile && user && (
+        <ProfileModal
+          onClose={() => setShowProfile(false)}
+          onPay={(b) => setPayBooking({ id: b.id, total: Math.round(b.total), currency: b.currency })}
+        />
+      )}
+      {payBooking && (
+        <PaymentModal
+          bookingId={payBooking.id}
+          amount={payBooking.total}
+          currency={payBooking.currency}
+          onClose={() => setPayBooking(null)}
+          onPaid={() => { setPayBooking(null); /* profile auto-reloads on open */ }}
+        />
+      )}
       {showForm && <CarForm initial={editingCar} onClose={() => setShowForm(false)} onSaved={async () => { setShowForm(false); await loadCars(); }}/>}
       {showArchive && <ArchiveModal onClose={() => setShowArchive(false)} onChanged={loadCars}/>}
       {showBookings && (
         <AdminListModal title={t.nav.bookings} endpoint="/bookings" testid="bookings-modal"
           fields={[
-            {key: 'created_at', label: 'Дата'},
+            {key: 'created_at', label: 'Создано'},
             {key: 'carName', label: 'Авто'},
             {key: 'name', label: 'Клиент'},
             {key: 'phone', label: 'Телефон'},
+            {key: 'date', label: 'Начало'},
+            {key: 'returnDate', label: 'Возврат'},
             {key: 'days', label: 'Дней'},
             {key: 'total', label: 'Сумма'},
             {key: 'currency', label: 'Валюта'},
+            {key: 'status', label: 'Статус'},
+            {key: 'paidAt', label: 'Оплачено в'},
             {key: 'pickup', label: 'Получение'},
+            {key: 'address', label: 'Адрес'},
+            {key: 'forTaxi', label: 'Для такси'},
           ]} onClose={() => setShowBookings(false)}/>
       )}
       {showLeads && (

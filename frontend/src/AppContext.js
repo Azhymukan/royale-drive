@@ -55,6 +55,14 @@ export const AppProvider = ({ children }) => {
     return r.data;
   };
 
+  const register = async (email, password, name, phone) => {
+    const r = await axios.post(`${API}/auth/register`, { email, password, name, phone });
+    setToken(r.data.token);
+    setUser(r.data.user);
+    localStorage.setItem('rd_token', r.data.token);
+    return r.data;
+  };
+
   const logout = () => {
     setToken(null); setUser(null); localStorage.removeItem('rd_token');
   };
@@ -74,7 +82,7 @@ export const AppProvider = ({ children }) => {
   return (
     <AppContext.Provider value={{
       lang, setLang, currency, setCurrency, rates, t,
-      token, user, login, logout, authHeaders,
+      token, user, login, register, logout, authHeaders,
       cars, archivedCars, loadCars, loadArchived,
       convert, fmt, API, CURRENCIES, SYMBOLS,
     }}>

@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { X } from 'lucide-react';
 import { useApp } from '../AppContext';
+import PaymentModal from './PaymentModal';
 
 export default function BookingModal({ car, rentalType, days, forTaxi, total, onClose, onSuccess }) {
-  const { t, API, currency, fmt } = useApp();
-  const [form, setForm] = useState({ name: '', phone: '', date: '', time: '', pickup: 'office', address: '', deliveryTime: '' });
+  const { t, API, currency, fmt, authHeaders, user } = useApp();
+  const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', date: '', time: '', pickup: 'office', address: '', deliveryTime: '' });
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [bookingId, setBookingId] = useState(null);
+  const [showPay, setShowPay] = useState(false);
 
   const change = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -15,15 +18,15 @@ export default function BookingModal({ car, rentalType, days, forTaxi, total, on
     e.preventDefault();
     setLoading(true);
     try {
-      await axios.post(`${API}/bookings`, {
+      const r = await axios.post(`${API}/bookings`, {
         carId: car.id, carName: car.name,
         name: form.name, phone: form.phone, date: form.date, time: form.time,
         pickup: form.pickup, address: form.pickup === 'delivery' ? form.address : null,
         deliveryTime: form.pickup === 'delivery' ? form.deliveryTime : null,
         rentalType, days, forTaxi, total, currency,
-      });
+      }, { headers: authHeaders });
+      setBookingId(r.data.id);
       setDone(true);
-      setTimeout(() => onSuccess?.(), 1800);
     } catch (err) {
       alert('Error: ' + (err.response?.data?.detail || err.message));
     } finally { setLoading(false); }
@@ -37,9 +40,23 @@ export default function BookingModal({ car, rentalType, days, forTaxi, total, on
         <div className="text-sm text-zinc-400 mt-1">{car.name} • {days} {t.modal.days} • <span className="text-yellow-400 font-semibold">{fmt(total)}</span></div>
 
         {done ? (
-          <div className="mt-6 text-center py-8" data-testid="booking-success">
+          <div className="mt-6 text-center py-6" data-testid="booking-success">
             <div className="text-5xl mb-3">✓</div>
-            <div className="text-green-400 font-semibold">{t.booking.success}</div>
+            <div className="text-green-400 font-semibold">Бронь создана!</div>
+            {user ? (
+              <>
+                <div className="text-xs text-zinc-400 mt-2">Оплатите сейчас, чтобы подтвердить</div>
+                <div className="flex gap-2 mt-4">
+                  <button onClick={() => setShowPay(true)} className="btn-gold flex-1" data-testid="proceed-to-pay">Оплатить картой</button>
+                  <button onClick={() => onSuccess?.()} className="btn-ghost flex-1">Позже</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-xs text-zinc-400 mt-2">Войдите или зарегистрируйтесь, чтобы оплатить онлайн и отслеживать бронь в личном кабинете</div>
+                <button onClick={() => onSuccess?.()} className="btn-gold mt-4 w-full">Понятно</button>
+              </>
+            )}
           </div>
         ) : (
         <form onSubmit={submit} className="mt-5 space-y-3">
@@ -52,12 +69,12 @@ export default function BookingModal({ car, rentalType, days, forTaxi, total, on
             <select className="input-dark" value={form.pickup} onChange={e=>change('pickup', e.target.value)} data-testid="booking-pickup">
               <option value="office">{t.booking.office}</option>
               <option value="airport">{t.booking.airport}</option>
-              <option value="delivery">{t.booking.delivery}</option>
+              <option value="delivery">{t.booking.delivery} (+150 zł)</option>
             </select>
           </div>
           {form.pickup === 'delivery' && (
             <>
-              <div><label className="text-xs text-zinc-400">{t.booking.address}</label><input data-testid="booking-address" required className="input-dark" value={form.address} onChange={e=>change('address', e.target.value)} placeholder="ul. Marszałkowska 128"/></div>
+              <div><label className="text-xs text-zinc-400">{t.booking.address}</label><input data-testid="booking-address" required className="input-dark" value={form.address} onChange={e=>change('address', e.target.value)} placeholder="ul. Marszałkowska 128, Warszawa"/></div>
               <div><label className="text-xs text-zinc-400">{t.booking.deliveryTime}</label><input data-testid="booking-delivery-time" required type="time" className="input-dark" value={form.deliveryTime} onChange={e=>change('deliveryTime', e.target.value)}/></div>
             </>
           )}
@@ -67,6 +84,11 @@ export default function BookingModal({ car, rentalType, days, forTaxi, total, on
         </form>
         )}
       </div>
+      {showPay && bookingId && (
+        <PaymentModal bookingId={bookingId} amount={Math.round(total)} currency={currency}
+          onClose={() => setShowPay(false)}
+          onPaid={() => { setShowPay(false); onSuccess?.(); }}/>
+      )}
     </div>
   );
 }
