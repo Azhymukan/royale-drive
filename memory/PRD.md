@@ -5,42 +5,65 @@
 
 ## Tech Stack
 - Frontend: React (CRA) + Tailwind CSS + Framer Motion + Lucide icons
-- Backend: FastAPI + Motor (async MongoDB)
+- Backend: FastAPI + Motor (async MongoDB) + httpx (для Telegram)
 - DB: MongoDB
 - Auth: JWT (PyJWT + bcrypt)
 
-## Implemented (2026-01)
-- Тёмная премиум-тема (#050507) с золотой палитрой (#d4af37/#f9e076/#b8860b), Playfair Display + Inter
-- Hero с плавающими категориями (Framer Motion + parallax по скроллу)
-- Каталог: 12 авто (BMW 420i/X5, Toyota Corolla/Camry, Mercedes S500, Audi A4, VW Golf, Tesla Model 3, Porsche 911, Range Rover Velar, Skoda Octavia, Hyundai i30)
-- Фильтры: Все / Эконом / Премиум / Бизнес / Такси
-- Карточки с рейтингом, ценой, расходом, фичами, бейдж TAXI для машин такси
-- Модалка авто: галерея с авто-переключением, переключатель Прокат(1-6д)/Аренда(7-90д), чекбокс «для такси» (+20%), ползунок дней, быстрые кнопки, расчёт цены (скидки 5/10/15/20%) + доставка 150 zł
-- Блок выкупа в рассрочку: первый взнос 10/20/30%, срок 12/24/36 мес, 20% годовых
-- Форма бронирования: дата/время/место получения (офис/аэропорт/доставка с адресом и временем)/имя/телефон
-- Админка: вход admin@royale.pl/admin, кнопки «Добавить авто» / «Архив» / «Брони» / «Заявки», edit/archive на карточках, restore из архива
-- Загрузка фото на бэк (multipart → base64 data URL, до 5MB)
-- Чат-виджет (сохраняется в БД, 5-сек поллинг)
-- Мультиязычность RU/EN/PL (полные переводы)
-- 4 валюты (PLN/EUR/USD/GBP) с реальными курсами через open.er-api.com (с фоллбэком)
-- Футер: контакты, оплата, соцсети, форма «Оставить заявку»
+## Implemented
 
-## Backend Endpoints
-- POST `/api/auth/login`, GET `/api/auth/me`
-- GET/POST/PUT/DELETE `/api/cars`, POST `/api/cars/{id}/restore`
-- POST `/api/upload` (admin)
-- POST/GET `/api/bookings`
-- POST/GET `/api/leads`
-- POST `/api/chat`, GET `/api/chat/{sessionId}`, GET `/api/chat`, POST `/api/chat/reply`
-- GET `/api/currency/rates`
+### Phase 1 (initial MVP)
+- Тёмная премиум-тема (золото на чёрном), Playfair Display + Inter
+- Hero с плавающими категориями
+- 12 авто, фильтры, карточки, модалка с расчётом цен
+- Бронирование, лиды, чат-виджет, мультиязычность RU/EN/PL, 4 валюты с реальными курсами
+- Админка: вход admin@royale.pl/admin, добавление/редактирование/архив авто
+
+### Phase 2 (chat module)
+- Раздел чат-сессий в админке (ChatAdminModal)
+- Звуковые уведомления + красный пульсирующий индикатор непрочитанных в Header
+- Mark-read при открытии сессии; удаление сессий
+- Поиск/фильтр по сессиям (заложено в UI; работают только сортировка по lastAt)
+- Авто-приветствие от менеджера при первом открытии чата клиентом (RU/EN/PL)
+
+### Phase 3 (user accounts + payments + extended fleet)
+- **Регистрация** пользователей (`POST /api/auth/register`), +100 баллов лояльности при создании
+- **AuthModal** с табами Login/Register
+- **Личный кабинет** (ProfileModal):
+  - Мои брони с цветными статусами (pending/paid/active/returned/cancelled)
+  - Платежи (история, last4 карты)
+  - Сохранённые карты (без полного номера)
+  - Чат поддержки (отдельный support_<userId> session)
+  - Бейдж баллов лояльности
+- **Имитация оплаты картой** (PaymentModal):
+  - Реалистичная форма с превью карты (номер, имя, срок, CVV)
+  - Анимация «Обработка...» → «Оплачено»
+  - Backend `POST /api/bookings/{id}/pay` обновляет статус, создаёт payment, сохраняет карту (last4 only), начисляет 10 баллов/100 PLN
+- **Продление аренды** (`POST /api/bookings/{id}/extend`): скидка 15%, пересчёт даты возврата
+- **Возврат даты** (returnDate) автоматически считается из date + days
+- **Hero** теперь с крутящимися премиум-фото авто в фоне (parallax по скроллу), индикатор-точки
+- **Каталог расширен до 39 авто**: + BMW 320d/530e/i4, Mercedes C220d/E300/EQS, Audi Q5/Q7/RS6, Porsche Cayenne, Tesla Model Y/S Plaid, VW Passat/Polo, Kia Ceed, Renault Megane, Ford Focus, Opel Insignia, Mazda CX-5, Lexus ES, MINI Cooper SE, Nissan Leaf, Dacia Duster, Citroen C5 Aircross, Skoda Superb, Toyota RAV4
+- **Лицензия Варшава** — отображается бейдж в CarModal при включении опции «для работы в такси»
+- **Telegram-уведомления**: при новом бронировании, оплате и user-сообщении в чате (нужны `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` в `.env`)
+- **Админка броней** расширена: даты, returnDate, status, paidAt, адрес доставки, forTaxi флаг
+
+## Backend Endpoints (актуальный список)
+**Auth:** `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/me`
+**User profile:** `GET /api/me/bookings`, `GET /api/me/payments`, `GET /api/me/cards`
+**Cars:** GET/POST/PUT/DELETE `/api/cars`, POST `/api/cars/{id}/restore`
+**Bookings:** POST `/api/bookings`, POST `/api/bookings/{id}/pay`, POST `/api/bookings/{id}/extend`, GET `/api/bookings` (admin), POST `/api/bookings/{id}/status` (admin)
+**Leads:** POST `/api/leads`, GET `/api/leads` (admin)
+**Chat:** POST/GET `/api/chat`, GET `/api/chat/{sid}`, POST `/api/chat/{sid}/read`, DELETE `/api/chat/{sid}`, GET `/api/chat/unread/total`, POST `/api/chat/reply`, POST `/api/chat/greet`
+**Currency:** GET `/api/currency/rates`
+**Upload:** POST `/api/upload`
 
 ## Testing
-- Iteration 1: backend 19/19 PASSED, frontend ~90% — исправлены: 1 битый Unsplash URL (Range Rover), контраст плавающих категорий в Hero.
+- Iteration 1: backend 19/19 PASSED
+- Iteration 2: backend **33/33 PASSED** (auth/register/duplicate, /me/bookings|payments|cards, pay flow с last4 + лояльностью, extend +15%, cross-user 403, статус брони, chat unread/read/delete; полная регрессия)
 
 ## Backlog / Next Steps
-- Telegram bot уведомления о новых заявках (готово место в коде, нужны токены)
-- Расширенная админка для просмотра/ответа в чат-сессиях
-- Email уведомления (Resend/SendGrid)
-- Stripe оплата онлайн
-- SEO мета-теги и Open Graph
-- Светлая тема (переключатель)
+- Получить от пользователя `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` и протестировать реальную доставку
+- Поиск/фильтр сессий в админ-чате (UI заготовка есть)
+- Browser desktop notifications (Notification API)
+- SEO мета-теги
+- Stripe для реальной оплаты (вместо мока)
+- Промокоды и реферальная программа

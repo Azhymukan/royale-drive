@@ -670,7 +670,7 @@ SEED_CARS = [
      "pricePerDay": 240, "pricePerWeek": 1428, "pricePerMonth": 5760, "transmission": "Автомат", "fuel": "Дизель",
      "consumption": "5.5л", "seats": 5, "rating": 4.5, "reviews": 103, "features": ["AGR-Sitze", "IntelliLux LED", "OPC Line"], "buyoutPrice": 95000, "forTaxi": False},
     {"name": "Mazda CX-5", "brand": "Mazda", "model": "CX-5", "year": 2024, "category": "premium",
-     "images": ["https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=900", "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=900", "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=900"],
+     "images": ["https://images.unsplash.com/photo-1604705528621-81b2e1d2d2cf?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80", "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80", "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"],
      "pricePerDay": 380, "pricePerWeek": 2261, "pricePerMonth": 9120, "transmission": "Автомат", "fuel": "Бензин",
      "consumption": "6.8л", "seats": 5, "rating": 4.7, "reviews": 96, "features": ["i-Activsense", "Bose", "Skyactiv-G"], "buyoutPrice": 158000, "forTaxi": False},
     {"name": "Lexus ES 300h", "brand": "Lexus", "model": "ES", "year": 2024, "category": "premium",
