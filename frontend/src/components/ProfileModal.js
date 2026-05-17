@@ -27,24 +27,30 @@ function BookingsTab({ onPay, onExtend }) {
     returned: 'bg-zinc-500/20 text-zinc-300 border-zinc-500/30',
     cancelled: 'bg-red-500/20 text-red-300 border-red-500/30',
   };
-  const statusLabels = { pending: 'Ожидает оплаты', paid: 'Оплачено', active: 'В аренде', returned: 'Возвращено', cancelled: 'Отменено' };
+  const statusLabels = { pending: 'Ожидает оплаты', paid: 'Оплачено', active: 'В аренде (такси)', returned: 'Возвращено', cancelled: 'Отменено' };
 
   if (loading) return <div className="text-zinc-500 text-sm py-8 text-center">Загрузка...</div>;
   if (!items.length) return <div className="text-zinc-500 text-sm py-12 text-center">У вас пока нет бронирований</div>;
 
   return (
     <div className="space-y-3" data-testid="my-bookings-list">
-      {items.map(b => (
+      {items.map(b => {
+        const isTaxi = b.forTaxi;
+        const today = new Date();
+        const nextDate = b.nextPaymentDate ? new Date(b.nextPaymentDate) : null;
+        const daysToNext = nextDate ? Math.ceil((nextDate - today) / (1000*60*60*24)) : null;
+        const overdueOrSoon = daysToNext !== null && daysToNext <= 3;
+        return (
         <div key={b.id} className="p-4 rounded-2xl bg-white/5 border border-white/10" data-testid={`my-booking-${b.id}`}>
           <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <Car size={14} className="text-yellow-500"/>
                 <span className="font-display text-lg font-bold">{b.carName}</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusColors[b.status] || statusColors.pending}`} data-testid={`booking-status-${b.id}`}>
                   {statusLabels[b.status] || b.status}
                 </span>
-                {b.forTaxi && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-500/20 text-green-300 border border-green-500/30">TAXI</span>}
+                {isTaxi && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-500/20 text-green-300 border border-green-500/30">TAXI</span>}
               </div>
               <div className="text-xs text-zinc-400 mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
                 <span className="flex items-center gap-1.5"><Calendar size={12} className="text-yellow-500"/>Старт: {b.date} в {b.time}</span>
@@ -52,21 +58,44 @@ function BookingsTab({ onPay, onExtend }) {
                 <span>📅 {b.days} дней</span>
                 <span>📍 {b.pickup === 'office' ? 'Офис' : b.pickup === 'airport' ? 'Аэропорт' : 'Доставка'}{b.address ? ` (${b.address})` : ''}</span>
               </div>
+              {isTaxi && b.weeklyPayment && (
+                <div className={`mt-3 p-2.5 rounded-xl border ${overdueOrSoon ? 'bg-red-500/10 border-red-500/40 animate-pulse' : 'bg-yellow-500/10 border-yellow-700/40'}`} data-testid={`taxi-payment-${b.id}`}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="text-xs">
+                      <div className="font-semibold text-yellow-300">💼 Еженедельный платёж за такси</div>
+                      <div className="text-zinc-400 mt-0.5">
+                        К оплате: <b className="text-yellow-300">{b.weeklyPayment} {b.currency}</b>
+                        {b.nextPaymentDate && (
+                          <> • до <b className={overdueOrSoon ? 'text-red-300' : 'text-yellow-300'}>{b.nextPaymentDate}</b>
+                          {daysToNext !== null && daysToNext >= 0 && <> ({daysToNext === 0 ? 'сегодня' : `через ${daysToNext} д.`})</>}
+                          {daysToNext !== null && daysToNext < 0 && <span className="text-red-400 font-bold"> · просрочено!</span>}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <button onClick={() => onPay({...b, total: b.weeklyPayment})} className="btn-gold text-xs px-3 py-1.5" data-testid={`pay-weekly-${b.id}`}>Оплатить неделю</button>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="text-right">
               <div className="font-display text-xl font-bold gold-gradient">{b.total} {b.currency}</div>
-              <div className="flex gap-2 mt-2">
-                {b.status === 'pending' && (
+              <div className="flex gap-2 mt-2 justify-end">
+                {b.status === 'pending' && !isTaxi && (
                   <button onClick={() => onPay(b)} className="btn-gold text-xs px-3 py-1.5" data-testid={`pay-booking-${b.id}`}>Оплатить</button>
                 )}
-                {b.status === 'paid' && (
+                {b.status === 'pending' && isTaxi && (
+                  <button onClick={() => onPay({...b, total: b.weeklyPayment})} className="btn-gold text-xs px-3 py-1.5" data-testid={`pay-first-week-${b.id}`}>Первая неделя</button>
+                )}
+                {(b.status === 'paid' || b.status === 'active') && !isTaxi && (
                   <button onClick={() => onExtend(b, load)} className="btn-ghost text-xs px-3 py-1.5" data-testid={`extend-booking-${b.id}`}>Продлить</button>
                 )}
               </div>
             </div>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

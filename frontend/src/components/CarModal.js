@@ -86,18 +86,26 @@ export default function CarModal({ car, onClose }) {
   }, [car]);
 
   useEffect(() => {
-    setDays(rentalType === 'lease' ? 1 : 7);
-  }, [rentalType]);
+    if (forTaxi) {
+      setRentalType('rent');
+      setDays(30);
+    } else {
+      setDays(rentalType === 'lease' ? 1 : 7);
+    }
+  }, [rentalType, forTaxi]);
 
   if (!car) return null;
   const calc = computeRentTotal(car, rentalType, days, forTaxi);
   const deliveryFee = 150;
   const total = calc.discounted + deliveryFee;
+  const weeklyPayment = forTaxi ? total / Math.max(1, Math.floor(days / 7)) : null;
 
-  const minDays = rentalType === 'lease' ? 1 : 7;
-  const maxDays = rentalType === 'lease' ? 6 : 90;
+  const minDays = forTaxi ? 30 : (rentalType === 'lease' ? 1 : 7);
+  const maxDays = forTaxi ? 365 : (rentalType === 'lease' ? 6 : 90);
 
-  const quickButtons = rentalType === 'lease'
+  const quickButtons = forTaxi
+    ? [{l:'1м', d:30}, {l:'3м', d:90}, {l:'6м', d:180}, {l:'1г', d:365}]
+    : rentalType === 'lease'
     ? [{l:'1d', d:1}, {l:'2d', d:2}, {l:'3d', d:3}, {l:'5d', d:5}, {l:'6d', d:6}]
     : [{l:'1н', d:7}, {l:'2н', d:14}, {l:'3н', d:21}, {l:'1м', d:30}, {l:'2м', d:60}, {l:'3м', d:90}];
 
@@ -126,10 +134,10 @@ export default function CarModal({ car, onClose }) {
             <div className="text-zinc-400 text-sm mt-1">{car.year} • {car.transmission} • {car.fuel}</div>
 
             <div className="flex gap-2 mt-4">
-              <button onClick={() => setRentalType('lease')} data-testid="rental-lease"
-                className={`flex-1 py-2 rounded-xl text-sm font-semibold ${rentalType === 'lease' ? 'gold-bg text-black' : 'bg-white/5 text-zinc-300'}`}>{t.modal.lease}</button>
-              <button onClick={() => setRentalType('rent')} data-testid="rental-rent"
-                className={`flex-1 py-2 rounded-xl text-sm font-semibold ${rentalType === 'rent' ? 'gold-bg text-black' : 'bg-white/5 text-zinc-300'}`}>{t.modal.rent}</button>
+              <button onClick={() => setRentalType('lease')} disabled={forTaxi} data-testid="rental-lease"
+                className={`flex-1 py-2 rounded-xl text-sm font-semibold ${rentalType === 'lease' && !forTaxi ? 'gold-bg text-black' : 'bg-white/5 text-zinc-300'} ${forTaxi ? 'opacity-40 cursor-not-allowed' : ''}`}>{t.modal.lease}</button>
+              <button onClick={() => setRentalType('rent')} disabled={forTaxi} data-testid="rental-rent"
+                className={`flex-1 py-2 rounded-xl text-sm font-semibold ${rentalType === 'rent' || forTaxi ? 'gold-bg text-black' : 'bg-white/5 text-zinc-300'} ${forTaxi ? 'opacity-100' : ''}`}>{forTaxi ? 'Долгосрочно (от 1 мес)' : t.modal.rent}</button>
             </div>
 
             {car.forTaxi && (
@@ -144,7 +152,7 @@ export default function CarModal({ car, onClose }) {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5"><path d="M12 2L4 7v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V7l-8-5z"/><path d="M9 12l2 2 4-4"/></svg>
                 <div className="text-xs">
                   <div className="font-semibold text-green-300">Лицензия таксомоторных перевозок — Варшава</div>
-                  <div className="text-zinc-400 mt-0.5">Авто оформлено для работы в такси. Включены: страховка пассажиров, лицензионная наклейка, taxi-табло. Цена включает +20% такси-надбавку.</div>
+                  <div className="text-zinc-400 mt-0.5">Минимальная аренда — <b>1 месяц</b>. Оплата еженедельная. В стоимость включены: страховка пассажиров, лицензионная наклейка, taxi-табло. Цена +20% такси-надбавка.</div>
                 </div>
               </div>
             )}
@@ -169,6 +177,12 @@ export default function CarModal({ car, onClose }) {
               <div className="flex justify-between"><span className="text-zinc-400">{t.modal.discount}</span><span className="text-green-400">-{Math.round(calc.discount*100)}%</span></div>
               <div className="flex justify-between"><span className="text-zinc-400">{t.modal.delivery}</span><span>{fmt(deliveryFee)}</span></div>
               <div className="flex justify-between font-bold text-lg pt-2 border-t border-white/10"><span>{t.modal.total}</span><span className="gold-gradient" data-testid="total-price">{fmt(total)}</span></div>
+              {forTaxi && weeklyPayment && (
+                <div className="mt-2 pt-2 border-t border-yellow-700/30 flex justify-between text-sm">
+                  <span className="text-yellow-300">💼 Еженедельный платёж</span>
+                  <span className="text-yellow-300 font-bold" data-testid="taxi-weekly">{fmt(weeklyPayment)}</span>
+                </div>
+              )}
             </div>
 
             <button onClick={()=>setBookingOpen(true)} className="btn-gold w-full mt-4" data-testid="open-booking">{t.modal.book}</button>

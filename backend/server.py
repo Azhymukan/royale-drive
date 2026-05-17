@@ -116,9 +116,11 @@ class Booking(BaseModel):
     pickup: str  # office | airport | delivery
     address: Optional[str] = None
     deliveryTime: Optional[str] = None
-    rentalType: str  # lease | rent
+    rentalType: str  # lease | rent | taxi_monthly
     days: int
     forTaxi: bool = False
+    weeklyPayment: Optional[float] = None  # for taxi: weekly amount to pay
+    nextPaymentDate: Optional[str] = None  # next weekly due date
     total: float
     currency: str = 'PLN'
     status: str = 'pending'  # pending | paid | active | returned | cancelled
@@ -339,6 +341,18 @@ async def create_booking(payload: BookingCreate, request: Request):
             b.userId = p.get("sub")
         except Exception:
             pass
+    # taxi rules: enforce minimum 30 days + weekly payments
+    if b.forTaxi:
+        if b.days < 30:
+            b.days = 30
+        weeks = max(1, b.days // 7)
+        b.weeklyPayment = round(b.total / weeks, 2)
+        try:
+            from datetime import datetime as _dt
+            start = _dt.fromisoformat(b.date)
+            b.nextPaymentDate = (start + timedelta(days=7)).date().isoformat()
+        except Exception:
+            pass
     # compute return date
     try:
         from datetime import datetime as _dt
@@ -348,32 +362,47 @@ async def create_booking(payload: BookingCreate, request: Request):
         b.returnDate = None
     await db.bookings.insert_one(b.model_dump())
     # Telegram notification
+    taxi_info = f"\n🚕 ТАКСИ • еженедельно: {b.weeklyPayment} {b.currency}" if b.forTaxi else ""
     await send_telegram(
-        f"<b>🚗 Новое бронирование</b>\nАвто: {b.carName}\nКлиент: {b.name} ({b.phone})\nДата: {b.date} {b.time}\nДней: {b.days}\nИтого: {b.total} {b.currency}\nID: {b.id}"
+        f"<b>🚗 Новое бронирование</b>\nАвто: {b.carName}\nКлиент: {b.name} ({b.phone}){taxi_info}\nДата: {b.date} {b.time}\nДней: {b.days}\nИтого: {b.total} {b.currency}\nID: {b.id[:8]}"
     )
-    return {"ok": True, "id": b.id, "status": b.status, "returnDate": b.returnDate}
+    return {"ok": True, "id": b.id, "status": b.status, "returnDate": b.returnDate, "days": b.days, "weeklyPayment": b.weeklyPayment, "nextPaymentDate": b.nextPaymentDate}
 
 @api.post("/bookings/{booking_id}/pay")
 async def pay_booking(booking_id: str, req: CardPayReq, user: dict = Depends(get_current_user)):
     booking = await db.bookings.find_one({"id": booking_id})
     if not booking:
         raise HTTPException(404, "Booking not found")
-    if booking.get("status") == "paid":
+    is_taxi = booking.get("forTaxi", False)
+    # for taxi: pay weekly. For regular: pay once and mark paid.
+    if not is_taxi and booking.get("status") == "paid":
         return {"ok": True, "alreadyPaid": True}
     # mock payment: validate basic format
     digits = ''.join(ch for ch in req.cardNumber if ch.isdigit())
     if len(digits) < 12 or len(req.cvv) < 3:
         raise HTTPException(400, "Invalid card data")
     now_iso = datetime.now(timezone.utc).isoformat()
-    await db.bookings.update_one({"id": booking_id}, {"$set": {"status": "paid", "paidAt": now_iso}})
+    amount = booking.get("weeklyPayment") if is_taxi else booking["total"]
+    if is_taxi:
+        # advance next payment date by 7 days
+        try:
+            from datetime import datetime as _dt
+            cur = booking.get("nextPaymentDate") or booking["date"]
+            nxt = (_dt.fromisoformat(cur) + timedelta(days=7)).date().isoformat()
+        except Exception:
+            nxt = None
+        await db.bookings.update_one({"id": booking_id}, {"$set": {"status": "active", "nextPaymentDate": nxt, "paidAt": now_iso}})
+    else:
+        await db.bookings.update_one({"id": booking_id}, {"$set": {"status": "paid", "paidAt": now_iso}})
     # save payment record
     await db.payments.insert_one({
         "id": str(uuid.uuid4()),
         "userId": user["id"],
         "bookingId": booking_id,
-        "amount": booking["total"],
+        "amount": amount,
         "currency": booking.get("currency", "PLN"),
         "cardLast4": digits[-4:],
+        "type": "weekly_taxi" if is_taxi else "full",
         "created_at": now_iso,
     })
     # save card (last4 only)
@@ -383,10 +412,11 @@ async def pay_booking(booking_id: str, req: CardPayReq, user: dict = Depends(get
         upsert=True,
     )
     # loyalty points: +10 per 100 PLN spent
-    pts = int(booking["total"] / 100) * 10
+    pts = int(amount / 100) * 10
     await db.users.update_one({"id": user["id"]}, {"$inc": {"loyaltyPoints": pts}})
-    await send_telegram(f"<b>💰 Оплата</b>\nБронь {booking_id[:8]} • {booking['carName']}\nСумма: {booking['total']} {booking.get('currency','PLN')}\nКарта: **** {digits[-4:]}")
-    return {"ok": True, "status": "paid", "paidAt": now_iso, "loyaltyEarned": pts}
+    type_label = "💼 Еженедельный платёж (такси)" if is_taxi else "💰 Оплата"
+    await send_telegram(f"<b>{type_label}</b>\nБронь {booking_id[:8]} • {booking['carName']}\nСумма: {amount} {booking.get('currency','PLN')}\nКарта: **** {digits[-4:]}")
+    return {"ok": True, "status": "active" if is_taxi else "paid", "paidAt": now_iso, "loyaltyEarned": pts, "amount": amount, "nextPaymentDate": (await db.bookings.find_one({"id": booking_id}, {"_id":0})).get("nextPaymentDate")}
 
 @api.post("/bookings/{booking_id}/extend")
 async def extend_booking(booking_id: str, req: ExtendReq, user: dict = Depends(get_current_user)):
