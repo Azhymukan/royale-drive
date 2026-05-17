@@ -369,7 +369,7 @@ SEED_CARS = [
      "pricePerDay": 1200, "pricePerWeek": 7140, "pricePerMonth": 28800, "transmission": "Автомат", "fuel": "Бензин",
      "consumption": "9.5л", "seats": 4, "rating": 5.0, "reviews": 67, "features": ["Sport Chrono", "420 л.с.", "Керамика"], "buyoutPrice": 680000, "forTaxi": False},
     {"name": "Range Rover Velar", "brand": "Range Rover", "model": "Velar", "year": 2024, "category": "premium",
-     "images": ["https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=900", "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=900", "https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=900"],
+     "images": ["https://images.unsplash.com/photo-1519440005-d6ce8b00fcc1?w=900", "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=900", "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=900"],
      "pricePerDay": 750, "pricePerWeek": 4463, "pricePerMonth": 18000, "transmission": "Автомат", "fuel": "Дизель",
      "consumption": "7.2л", "seats": 5, "rating": 4.8, "reviews": 98, "features": ["4x4", "Пневма", "Meridian"], "buyoutPrice": 320000, "forTaxi": False},
     {"name": "Skoda Octavia Taxi", "brand": "Skoda", "model": "Octavia", "year": 2024, "category": "taxi",

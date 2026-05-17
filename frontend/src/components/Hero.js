@@ -37,12 +37,13 @@ export default function Hero() {
             <motion.div
               key={c}
               style={{ transform: `translateX(${-scrollY * 0.15 * (i % 2 ? -1 : 1)}px)` }}
-              className="font-display text-3xl md:text-5xl font-bold tracking-wider text-transparent"
+              className="font-display text-3xl md:text-5xl font-bold tracking-wider"
               data-testid={`hero-cat-${c}`}
-              animate={{ opacity: [0.25, 0.6, 0.25] }}
+              animate={{ opacity: [0.55, 1, 0.55] }}
               transition={{ duration: 4 + i, repeat: Infinity, delay: i * 0.3 }}
+              style={{ color: 'transparent' }}
             >
-              <span style={{ WebkitTextStroke: '1px rgba(212,175,55,0.55)' }}>{c}</span>
+              <span style={{ WebkitTextStroke: '1.2px #f9e076', color: 'rgba(249,224,118,0.18)' }}>{c}</span>
             </motion.div>
           ))}
         </div>
