@@ -8,6 +8,7 @@ import LoginModal from './components/LoginModal';
 import CarForm from './components/CarForm';
 import ArchiveModal from './components/ArchiveModal';
 import ChatWidget from './components/ChatWidget';
+import ChatAdminModal from './components/ChatAdminModal';
 import Footer from './components/Footer';
 import { AdminListModal } from './components/AdminListModal';
 import './App.css';
@@ -21,6 +22,7 @@ function Shell() {
   const [showArchive, setShowArchive] = useState(false);
   const [showBookings, setShowBookings] = useState(false);
   const [showLeads, setShowLeads] = useState(false);
+  const [showChats, setShowChats] = useState(false);
 
   const archiveCar = async (car) => {
     if (!window.confirm(`Архивировать ${car.name}?`)) return;
@@ -37,6 +39,7 @@ function Shell() {
         onArchive={() => setShowArchive(true)}
         onBookings={() => setShowBookings(true)}
         onLeads={() => setShowLeads(true)}
+        onChats={() => setShowChats(true)}
       />
       <Hero/>
       <Catalog
@@ -73,6 +76,7 @@ function Shell() {
             {key: 'message', label: 'Сообщение'},
           ]} onClose={() => setShowLeads(false)}/>
       )}
+      {showChats && <ChatAdminModal onClose={() => setShowChats(false)}/>}
     </div>
   );
 }

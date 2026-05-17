@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Crown, Globe, Coins, User, LogOut, Plus, Archive, Inbox, Mail } from 'lucide-react';
+import { Crown, Globe, Coins, User, LogOut, Plus, Archive, Inbox, Mail, MessageCircle } from 'lucide-react';
 import { useApp } from '../AppContext';
 import { CURRENCIES } from '../i18n';
 
-export default function Header({ onLogin, onAddCar, onArchive, onLeads, onBookings }) {
+export default function Header({ onLogin, onAddCar, onArchive, onLeads, onBookings, onChats }) {
   const { t, lang, setLang, currency, setCurrency, user, logout } = useApp();
 
   return (
@@ -48,6 +48,7 @@ export default function Header({ onLogin, onAddCar, onArchive, onLeads, onBookin
               <button onClick={onArchive} className="btn-ghost flex items-center gap-1.5" data-testid="admin-archive"><Archive size={14}/>{t.nav.archive}</button>
               <button onClick={onBookings} className="btn-ghost flex items-center gap-1.5" data-testid="admin-bookings"><Inbox size={14}/>{t.nav.bookings}</button>
               <button onClick={onLeads} className="btn-ghost flex items-center gap-1.5" data-testid="admin-leads"><Mail size={14}/>{t.nav.leads}</button>
+              <button onClick={onChats} className="btn-ghost flex items-center gap-1.5" data-testid="admin-chats"><MessageCircle size={14}/>Чаты</button>
               <button onClick={logout} className="btn-ghost flex items-center gap-1.5" data-testid="admin-logout"><LogOut size={14}/>{t.nav.logout}</button>
             </div>
           ) : (

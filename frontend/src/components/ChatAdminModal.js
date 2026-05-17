@@ -1,0 +1,129 @@
+import React, { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
+import { X, Send, ArrowLeft, MessageCircle } from 'lucide-react';
+import { useApp } from '../AppContext';
+
+export default function ChatAdminModal({ onClose }) {
+  const { API, authHeaders, t } = useApp();
+  const [sessions, setSessions] = useState([]);
+  const [active, setActive] = useState(null); // sessionId
+  const [messages, setMessages] = useState([]);
+  const [reply, setReply] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const endRef = useRef(null);
+
+  const loadSessions = async () => {
+    try {
+      const r = await axios.get(`${API}/chat`, { headers: authHeaders });
+      setSessions(r.data);
+    } finally { setLoading(false); }
+  };
+
+  const loadMessages = async (sid) => {
+    const r = await axios.get(`${API}/chat/${sid}`);
+    setMessages(r.data);
+  };
+
+  useEffect(() => { loadSessions(); }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    loadMessages(active);
+    const it = setInterval(() => loadMessages(active), 4000);
+    return () => clearInterval(it);
+  }, [active]);
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+
+  const send = async () => {
+    if (!reply.trim() || !active) return;
+    setSending(true);
+    try {
+      await axios.post(`${API}/chat/reply`, {
+        sessionId: active, sender: 'admin', name: 'Admin', message: reply.trim(),
+      }, { headers: authHeaders });
+      setReply('');
+      await loadMessages(active);
+      await loadSessions();
+    } finally { setSending(false); }
+  };
+
+  const formatTime = (iso) => {
+    try { return new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }
+    catch { return iso; }
+  };
+
+  return (
+    <div className="overlay" onClick={onClose} data-testid="chat-admin-modal">
+      <div className="modal-card max-w-4xl p-0 relative overflow-hidden" onClick={e=>e.stopPropagation()} style={{height: '80vh', display:'flex', flexDirection:'column'}}>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-yellow-700/20 gold-bg">
+          <div className="flex items-center gap-2 text-black">
+            {active && (
+              <button onClick={() => { setActive(null); setMessages([]); }} className="p-1 rounded-full hover:bg-black/10" data-testid="chat-admin-back">
+                <ArrowLeft size={18}/>
+              </button>
+            )}
+            <MessageCircle size={18}/>
+            <span className="font-display font-bold">Чат с клиентами</span>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-full hover:bg-black/10 text-black" data-testid="chat-admin-close"><X size={18}/></button>
+        </div>
+
+        {!active ? (
+          <div className="flex-1 overflow-y-auto p-4 space-y-2" data-testid="chat-sessions-list">
+            {loading && <div className="text-zinc-500 text-sm">Загрузка...</div>}
+            {!loading && sessions.length === 0 && (
+              <div className="text-zinc-500 text-sm py-12 text-center">Пока нет сообщений</div>
+            )}
+            {sessions.map(s => (
+              <button key={s.sessionId} onClick={() => setActive(s.sessionId)}
+                data-testid={`chat-session-${s.sessionId}`}
+                className="w-full text-left p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-yellow-700/40 hover:bg-yellow-500/5 transition">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-full gold-bg flex items-center justify-center text-black font-bold flex-shrink-0">
+                      {(s.name || 'Г')[0].toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold truncate">{s.name || 'Гость'}</div>
+                      <div className="text-xs text-zinc-400 truncate">{s.lastMessage}</div>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <div className="text-xs text-zinc-500">{formatTime(s.lastAt)}</div>
+                    <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-400 text-[10px] font-semibold">{s.count}</div>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-black/30" data-testid="chat-thread">
+              {messages.map(m => (
+                <div key={m.id} className={`flex ${m.sender === 'admin' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[75%]`}>
+                    {m.sender === 'user' && <div className="text-[10px] text-zinc-500 mb-0.5 px-1">{m.name || 'Гость'}</div>}
+                    <div className={`px-3 py-2 rounded-2xl text-sm ${m.sender === 'admin' ? 'gold-bg text-black' : 'bg-white/10 text-zinc-100'}`}>
+                      {m.message}
+                    </div>
+                    <div className="text-[10px] text-zinc-600 mt-0.5 px-1">{formatTime(m.created_at)}</div>
+                  </div>
+                </div>
+              ))}
+              <div ref={endRef}/>
+            </div>
+            <div className="flex gap-2 p-3 border-t border-white/10 bg-black/60">
+              <input className="input-dark flex-1" placeholder="Ответ клиенту..."
+                value={reply} onChange={e=>setReply(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && send()}
+                data-testid="chat-admin-reply-input"/>
+              <button onClick={send} disabled={sending || !reply.trim()} className="btn-gold px-4" data-testid="chat-admin-reply-send"><Send size={16}/></button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
