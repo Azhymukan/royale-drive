@@ -1,0 +1,36 @@
+{
+  "summary": "Backend: 19/19 pytest tests PASSED covering auth, cars CRUD+archive/restore, upload, bookings, leads, chat, currency. Frontend: home loads with 12 cars, currency/language/filters/login/admin all working. Chat widget testid is 'chat-toggle' (not 'chat-widget-toggle' as in request). Two minor UI issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Catalog/CarCard image", "issue": "At least one premium card (likely Range Rover Velar - 3rd Unsplash URL photo-1583121274602-3e2820c69888) renders a non-car image (earbuds on red background). Check all SEED_CARS image URLs - several Unsplash photo IDs do not point to car photos.", "selector": "[data-testid^='car-card-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Hero section", "issues": ["Category badges PREMIUM/BUSINESS/SPORT/ECONOMY/TAXI/ELECTRIC use very dark gold text on near-black background -> extremely low contrast, text is barely readable. Increase brightness or add background fill."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_royale_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Replace incorrect Unsplash image URLs in SEED_CARS (server.py) so every car shows a real car photo (one premium card currently shows earbuds).",
+    "Improve contrast of hero category labels (testids hero-cat-*) in Hero component - currently dark-gold-on-black is unreadable.",
+    "Optional: align chat widget testid naming - request expected 'chat-widget-toggle' but actual is 'chat-toggle'. Either is fine but document for next testers."
+  ],
+  "critical_code_review_comments": [
+    "server.py:212 create_car returns Car model not the inserted doc; fine but consider returning doc with all defaults populated (it does via Car(**payload)).",
+    "server.py CORS uses allow_origins=['*'] with allow_credentials=True - browsers reject credentialed requests with wildcard origin. Restrict origins explicitly if cookies/credentials are ever used.",
+    "server.py upload_image returns base64 data URLs which inflate MongoDB documents when stored as image references; acceptable for MVP but consider object storage for production.",
+    "Admin password seeded as 'admin' (weak) - acceptable for MVP but flag for production."
+  ],
+  "updated_files": ["/app/backend/tests/test_royale_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "~90%"},
+  "test_credentials": "admin@royale.pl / admin (works, JWT returned, role=admin verified)",
+  "seed_data_creation": "Test created and archived a TEST_CAR_* row, and posted TEST_ booking/lead/chat-session entries. Test data is prefixed with TEST_ for easy cleanup.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All backend endpoints verified via pytest at /app/backend/tests/test_royale_api.py. Frontend testids list (61 ids) was extracted - notable ones: car-card-{uuid}, details-{uuid}, taxi-badge, filter-{economy|premium|business|taxi|all}, currency-{PLN|EUR|USD|GBP}, lang-{ru|en|pl}, chat-toggle, login-button/email/password/submit, admin-{add-car|archive|bookings|leads}. CarModal/BookingModal flows were not deep-tested (only modal-open verified).",
+  "rca of the issue": "Image bug RCA: in /app/backend/server.py SEED_CARS some Unsplash photo IDs are not car photos (e.g. 1583121274602-3e2820c69888 in Range Rover, possibly others). Replace with verified Unsplash car photo IDs. Contrast bug RCA: Hero category labels use a low-luminance gold like text-yellow-900/30 against bg-black - boost to text-yellow-500 or add bg badge."
+}
