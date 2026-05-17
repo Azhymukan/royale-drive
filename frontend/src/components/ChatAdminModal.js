@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { X, Send, ArrowLeft, MessageCircle } from 'lucide-react';
+import { X, Send, ArrowLeft, MessageCircle, Trash2 } from 'lucide-react';
 import { useApp } from '../AppContext';
 
 export default function ChatAdminModal({ onClose }) {
@@ -25,11 +25,28 @@ export default function ChatAdminModal({ onClose }) {
     setMessages(r.data);
   };
 
+  const markRead = async (sid) => {
+    try {
+      await axios.post(`${API}/chat/${sid}/read`, {}, { headers: authHeaders });
+    } catch {}
+  };
+
+  const deleteSession = async (sid, e) => {
+    e?.stopPropagation();
+    if (!window.confirm('Удалить эту сессию навсегда?')) return;
+    try {
+      await axios.delete(`${API}/chat/${sid}`, { headers: authHeaders });
+      if (active === sid) { setActive(null); setMessages([]); }
+      await loadSessions();
+    } catch (err) { alert('Ошибка удаления'); }
+  };
+
   useEffect(() => { loadSessions(); }, []);
 
   useEffect(() => {
     if (!active) return;
     loadMessages(active);
+    markRead(active).then(loadSessions);
     const it = setInterval(() => loadMessages(active), 4000);
     return () => clearInterval(it);
   }, [active]);
@@ -67,7 +84,14 @@ export default function ChatAdminModal({ onClose }) {
             <MessageCircle size={18}/>
             <span className="font-display font-bold">Чат с клиентами</span>
           </div>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-black/10 text-black" data-testid="chat-admin-close"><X size={18}/></button>
+          <div className="flex items-center gap-1">
+            {active && (
+              <button onClick={() => deleteSession(active)} className="p-2 rounded-full hover:bg-black/10 text-black" data-testid="chat-admin-delete-active" title="Удалить сессию">
+                <Trash2 size={16}/>
+              </button>
+            )}
+            <button onClick={onClose} className="p-1 rounded-full hover:bg-black/10 text-black" data-testid="chat-admin-close"><X size={18}/></button>
+          </div>
         </div>
 
         {!active ? (
@@ -77,25 +101,39 @@ export default function ChatAdminModal({ onClose }) {
               <div className="text-zinc-500 text-sm py-12 text-center">Пока нет сообщений</div>
             )}
             {sessions.map(s => (
-              <button key={s.sessionId} onClick={() => setActive(s.sessionId)}
-                data-testid={`chat-session-${s.sessionId}`}
-                className="w-full text-left p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-yellow-700/40 hover:bg-yellow-500/5 transition">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="w-10 h-10 rounded-full gold-bg flex items-center justify-center text-black font-bold flex-shrink-0">
-                      {(s.name || 'Г')[0].toUpperCase()}
+              <div key={s.sessionId} className="group relative">
+                <button onClick={() => setActive(s.sessionId)}
+                  data-testid={`chat-session-${s.sessionId}`}
+                  className="w-full text-left p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-yellow-700/40 hover:bg-yellow-500/5 transition">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="relative flex-shrink-0">
+                        <div className="w-10 h-10 rounded-full gold-bg flex items-center justify-center text-black font-bold">
+                          {(s.name || 'Г')[0].toUpperCase()}
+                        </div>
+                        {s.unread > 0 && (
+                          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center" data-testid={`session-unread-${s.sessionId}`}>
+                            {s.unread}
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className={`truncate ${s.unread > 0 ? 'font-bold text-yellow-300' : 'font-semibold'}`}>{s.name || 'Гость'}</div>
+                        <div className="text-xs text-zinc-400 truncate">{s.lastMessage}</div>
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold truncate">{s.name || 'Гость'}</div>
-                      <div className="text-xs text-zinc-400 truncate">{s.lastMessage}</div>
+                    <div className="text-right flex-shrink-0 flex items-center gap-2">
+                      <div>
+                        <div className="text-xs text-zinc-500">{formatTime(s.lastAt)}</div>
+                        <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-400 text-[10px] font-semibold">{s.count}</div>
+                      </div>
+                      <button onClick={(e) => deleteSession(s.sessionId, e)} className="p-2 rounded-full hover:bg-red-500/20 opacity-0 group-hover:opacity-100 transition" data-testid={`delete-session-${s.sessionId}`} title="Удалить сессию">
+                        <Trash2 size={14} className="text-red-400"/>
+                      </button>
                     </div>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <div className="text-xs text-zinc-500">{formatTime(s.lastAt)}</div>
-                    <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-400 text-[10px] font-semibold">{s.count}</div>
-                  </div>
-                </div>
-              </button>
+                </button>
+              </div>
             ))}
           </div>
         ) : (

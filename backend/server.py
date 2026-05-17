@@ -136,6 +136,7 @@ class ChatMessage(BaseModel):
     sender: str  # user | admin
     name: Optional[str] = None
     message: str
+    readByAdmin: bool = False
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class ChatMessageCreate(BaseModel):
@@ -279,6 +280,8 @@ async def list_leads():
 @api.post("/chat")
 async def send_message(payload: ChatMessageCreate):
     msg = ChatMessage(**payload.model_dump())
+    # admin messages are pre-read; user messages are unread until viewed
+    msg.readByAdmin = (msg.sender == 'admin')
     await db.chat.insert_one(msg.model_dump())
     return msg.model_dump()
 
@@ -291,16 +294,42 @@ async def get_session(session_id: str):
 async def list_sessions():
     pipeline = [
         {"$sort": {"created_at": -1}},
-        {"$group": {"_id": "$sessionId", "lastMessage": {"$first": "$message"}, "name": {"$first": "$name"}, "lastAt": {"$first": "$created_at"}, "count": {"$sum": 1}}},
+        {"$group": {
+            "_id": "$sessionId",
+            "lastMessage": {"$first": "$message"},
+            "name": {"$first": "$name"},
+            "lastAt": {"$first": "$created_at"},
+            "count": {"$sum": 1},
+            "unread": {"$sum": {"$cond": [{"$and": [{"$eq": ["$sender", "user"]}, {"$ne": ["$readByAdmin", True]}]}, 1, 0]}},
+        }},
         {"$sort": {"lastAt": -1}},
     ]
     sessions = await db.chat.aggregate(pipeline).to_list(200)
-    return [{"sessionId": s["_id"], "lastMessage": s["lastMessage"], "name": s.get("name"), "lastAt": s["lastAt"], "count": s["count"]} for s in sessions]
+    return [{"sessionId": s["_id"], "lastMessage": s["lastMessage"], "name": s.get("name"), "lastAt": s["lastAt"], "count": s["count"], "unread": s.get("unread", 0)} for s in sessions]
+
+@api.get("/chat/unread/total", dependencies=[Depends(require_admin)])
+async def unread_total():
+    n = await db.chat.count_documents({"sender": "user", "readByAdmin": {"$ne": True}})
+    return {"unread": n}
+
+@api.post("/chat/{session_id}/read", dependencies=[Depends(require_admin)])
+async def mark_read(session_id: str):
+    res = await db.chat.update_many(
+        {"sessionId": session_id, "sender": "user", "readByAdmin": {"$ne": True}},
+        {"$set": {"readByAdmin": True}}
+    )
+    return {"ok": True, "updated": res.modified_count}
+
+@api.delete("/chat/{session_id}", dependencies=[Depends(require_admin)])
+async def delete_session(session_id: str):
+    res = await db.chat.delete_many({"sessionId": session_id})
+    return {"ok": True, "deleted": res.deleted_count}
 
 @api.post("/chat/reply", dependencies=[Depends(require_admin)])
 async def admin_reply(payload: ChatMessageCreate):
     payload.sender = 'admin'
     msg = ChatMessage(**payload.model_dump())
+    msg.readByAdmin = True
     await db.chat.insert_one(msg.model_dump())
     return msg.model_dump()
 
