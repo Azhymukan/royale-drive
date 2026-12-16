@@ -4,7 +4,6 @@ import { useApp } from '../AppContext';
 import BookingModal from './BookingModal';
 
 function computeRentTotal(car, rentalType, days, forTaxi) {
-  // forTaxi only applies to taxi-eligible cars
   let basePerDay = car.pricePerDay;
   if (forTaxi && car.forTaxi) basePerDay = basePerDay * 1.2;
   const baseTotal = basePerDay * days;
@@ -30,7 +29,6 @@ function Buyout({ car }) {
 
   const down = car.buyoutPrice * (downPct / 100);
   const loan = car.buyoutPrice - down;
-  // simple interest
   const totalInterest = loan * annualRate * (months / 12);
   const totalPay = loan + totalInterest;
   const monthly = totalPay / months;
@@ -81,8 +79,8 @@ export default function CarModal({ car, onClose }) {
 
   useEffect(() => {
     if (!car?.images?.length) return;
-    const t = setInterval(() => setImgIdx(i => (i + 1) % car.images.length), 3500);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setImgIdx(i => (i + 1) % car.images.length), 3500);
+    return () => clearInterval(timer);
   }, [car]);
 
   useEffect(() => {
@@ -129,7 +127,7 @@ export default function CarModal({ car, onClose }) {
             )}
           </div>
 
-          <div className="p-6">
+          <div className="p-6 overflow-y-auto max-h-[90vh]">
             <h2 className="font-display text-3xl font-bold">{car.name}</h2>
             <div className="text-zinc-400 text-sm mt-1">{car.year} • {car.transmission} • {car.fuel}</div>
 

@@ -13,6 +13,9 @@ import ProfileModal from './components/ProfileModal';
 import PaymentModal from './components/PaymentModal';
 import Footer from './components/Footer';
 import { AdminListModal } from './components/AdminListModal';
+import { BookingsModal } from './components/BookingsModal';
+import { UsersModal } from './components/UsersModal';
+import { LeadsModal } from './components/LeadsModal';
 import './App.css';
 
 function Shell() {
@@ -25,6 +28,7 @@ function Shell() {
   const [showBookings, setShowBookings] = useState(false);
   const [showLeads, setShowLeads] = useState(false);
   const [showChats, setShowChats] = useState(false);
+  const [showUsers, setShowUsers] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [payBooking, setPayBooking] = useState(null); // {id, total, currency}
 
@@ -46,18 +50,19 @@ function Shell() {
         onBookings={() => setShowBookings(true)}
         onLeads={() => setShowLeads(true)}
         onChats={() => setShowChats(true)}
+        onUsers={() => setShowUsers(true)}
       />
-      <Hero/>
+      <Hero />
       <Catalog
         onOpenCar={setSelectedCar}
         onEditCar={(c) => { setEditingCar(c); setShowForm(true); }}
         onArchiveCar={archiveCar}
       />
-      <Footer/>
-      <ChatWidget/>
+      <Footer />
+      <ChatWidget />
 
-      {selectedCar && <CarModal car={selectedCar} onClose={() => setSelectedCar(null)}/>}
-      {authMode && <AuthModal defaultTab={authMode} onClose={() => setAuthMode(null)}/>}
+      {selectedCar && <CarModal car={selectedCar} onClose={() => setSelectedCar(null)} />}
+      {authMode && <AuthModal defaultTab={authMode} onClose={() => setAuthMode(null)} />}
       {showProfile && user && (
         <ProfileModal
           onClose={() => setShowProfile(false)}
@@ -73,37 +78,14 @@ function Shell() {
           onPaid={() => { setPayBooking(null); /* profile auto-reloads on open */ }}
         />
       )}
-      {showForm && <CarForm initial={editingCar} onClose={() => setShowForm(false)} onSaved={async () => { setShowForm(false); await loadCars(); }}/>}
-      {showArchive && <ArchiveModal onClose={() => setShowArchive(false)} onChanged={loadCars}/>}
+      {showForm && <CarForm initial={editingCar} onClose={() => setShowForm(false)} onSaved={async () => { setShowForm(false); await loadCars(); }} />}
+      {showArchive && <ArchiveModal onClose={() => setShowArchive(false)} onChanged={loadCars} />}
       {showBookings && (
-        <AdminListModal title={t.nav.bookings} endpoint="/bookings" testid="bookings-modal"
-          fields={[
-            {key: 'created_at', label: 'Создано'},
-            {key: 'carName', label: 'Авто'},
-            {key: 'name', label: 'Клиент'},
-            {key: 'phone', label: 'Телефон'},
-            {key: 'date', label: 'Начало'},
-            {key: 'returnDate', label: 'Возврат'},
-            {key: 'days', label: 'Дней'},
-            {key: 'total', label: 'Сумма'},
-            {key: 'currency', label: 'Валюта'},
-            {key: 'status', label: 'Статус'},
-            {key: 'paidAt', label: 'Оплачено в'},
-            {key: 'pickup', label: 'Получение'},
-            {key: 'address', label: 'Адрес'},
-            {key: 'forTaxi', label: 'Для такси'},
-          ]} onClose={() => setShowBookings(false)}/>
+        <BookingsModal onClose={() => setShowBookings(false)} onCountChange={(n) => { }} />
       )}
-      {showLeads && (
-        <AdminListModal title={t.nav.leads} endpoint="/leads" testid="leads-modal"
-          fields={[
-            {key: 'created_at', label: 'Дата'},
-            {key: 'name', label: 'Имя'},
-            {key: 'phone', label: 'Телефон'},
-            {key: 'message', label: 'Сообщение'},
-          ]} onClose={() => setShowLeads(false)}/>
-      )}
-      {showChats && <ChatAdminModal onClose={() => setShowChats(false)}/>}
+      {showLeads && <LeadsModal onClose={() => setShowLeads(false)} />}
+      {showChats && <ChatAdminModal onClose={() => setShowChats(false)} />}
+      {showUsers && <UsersModal onClose={() => setShowUsers(false)} />}
     </div>
   );
 }
@@ -111,7 +93,7 @@ function Shell() {
 export default function App() {
   return (
     <AppProvider>
-      <Shell/>
+      <Shell />
     </AppProvider>
   );
 }

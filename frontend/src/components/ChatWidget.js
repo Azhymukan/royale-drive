@@ -12,6 +12,12 @@ function getSessionId() {
   return id;
 }
 
+const GREETINGS = {
+  ru: 'Здравствуйте! 👋 Я менеджер ROYALE DRIVE. Подскажите, какое авто вас интересует — мы поможем подобрать и быстро оформим бронь.',
+  en: 'Hello! 👋 I am a ROYALE DRIVE manager. Which car are you interested in? We will help you choose and quickly arrange the booking.',
+  pl: 'Dzień dobry! 👋 Jestem menedżerem ROYALE DRIVE. Jakie auto Państwa interesuje? Pomożemy dobrać i szybko zarezerwujemy.',
+};
+
 export default function ChatWidget() {
   const { t, API, lang } = useApp();
   const [open, setOpen] = useState(false);
@@ -28,28 +34,23 @@ export default function ChatWidget() {
     } catch {}
   };
 
-  // Auto-greet on first open
+  // Приветствие — зависит от языка, отправляется при каждой смене языка
   useEffect(() => {
     if (!open) return;
-    const greetKey = `rd_chat_greeted_${sessionId}`;
+    const greetKey = `rd_chat_greeted_${sessionId}_${lang}`;
     if (localStorage.getItem(greetKey)) return;
-    const greetingByLang = {
-      ru: 'Здравствуйте! 👋 Я менеджер ROYALE DRIVE. Подскажите, какое авто вас интересует — мы поможем подобрать и быстро оформим бронь.',
-      en: 'Hello! 👋 I am a ROYALE DRIVE manager. Which car are you interested in? We will help you choose and quickly arrange the booking.',
-      pl: 'Dzień dobry! 👋 Jestem menedżerem ROYALE DRIVE. Jakie auto Państwa interesuje? Pomożemy dobrać i szybko zarezerwujemy.',
-    };
-    const greeting = greetingByLang[lang] || greetingByLang.ru;
+    const greeting = GREETINGS[lang] || GREETINGS.ru;
     axios.post(`${API}/chat/greet`, { sessionId, sender: 'admin', name: 'Менеджер', message: greeting })
       .then(() => { localStorage.setItem(greetKey, '1'); load(); })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, sessionId]);
+  }, [open, lang, sessionId]);
 
   useEffect(() => {
     if (open) {
       load();
-      const t = setInterval(load, 5000);
-      return () => clearInterval(t);
+      const timer = setInterval(load, 5000);
+      return () => clearInterval(timer);
     }
   }, [open]);
 
@@ -82,7 +83,7 @@ export default function ChatWidget() {
           </div>
           <div className="h-72 overflow-y-auto p-3 space-y-2 bg-black/40">
             {!name && (
-              <input className="input-dark" placeholder={t.chat.yourName} value={name} onChange={e=>setName(e.target.value)} data-testid="chat-name"/>
+              <input className="input-dark" placeholder={t.chat.yourName} value={name} onChange={e => setName(e.target.value)} data-testid="chat-name"/>
             )}
             {msgs.map(m => (
               <div key={m.id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -95,7 +96,7 @@ export default function ChatWidget() {
           </div>
           <div className="flex gap-2 p-2 border-t border-white/10 bg-black/60">
             <input className="input-dark flex-1" placeholder={t.chat.placeholder} value={text}
-              onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==='Enter' && send()} data-testid="chat-input"/>
+              onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} data-testid="chat-input"/>
             <button onClick={send} className="btn-gold px-3" data-testid="chat-send"><Send size={16}/></button>
           </div>
         </div>

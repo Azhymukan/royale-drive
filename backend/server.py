@@ -156,6 +156,11 @@ class LeadCreate(BaseModel):
     phone: str
     message: str
 
+class ReviewCreate(BaseModel):
+    car_id: str
+    rating: int  # 1-5
+    comment: str = ""
+
 class ChatMessage(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     sessionId: str
@@ -231,6 +236,8 @@ async def login(req: LoginReq):
     user = await db.users.find_one({"email": email})
     if not user or not verify_pw(req.password, user["password_hash"]):
         raise HTTPException(401, "Invalid credentials")
+    if user.get("blocked"):
+        raise HTTPException(403, "Account blocked")
     token = create_token(user["id"], user["email"], user["role"])
     return {"token": token, "user": {"id": user["id"], "email": user["email"], "role": user["role"], "name": user.get("name", "User"), "phone": user.get("phone")}}
 
@@ -274,6 +281,13 @@ async def my_cards(user: dict = Depends(get_current_user)):
     docs = await db.cards.find({"userId": user["id"]}, {"_id": 0, "fullNumber": 0}).to_list(20)
     return docs
 
+@api.delete("/me/cards/{card_id}")
+async def delete_card(card_id: str, user: dict = Depends(get_current_user)):
+    res = await db.cards.delete_one({"id": card_id, "userId": user["id"]})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Card not found")
+    return {"ok": True}
+
 # ---------- Cars endpoints ----------
 @api.get("/cars")
 async def list_cars(archived: bool = False):
@@ -308,6 +322,13 @@ async def update_car(car_id: str, payload: CarCreate):
 async def archive_car(car_id: str):
     res = await db.cars.update_one({"id": car_id}, {"$set": {"archived": True}})
     if res.matched_count == 0:
+        raise HTTPException(404, "Car not found")
+    return {"ok": True}
+
+@api.delete("/cars/{car_id}/permanent", dependencies=[Depends(require_admin)])
+async def delete_car_permanent(car_id: str):
+    res = await db.cars.delete_one({"id": car_id})
+    if res.deleted_count == 0:
         raise HTTPException(404, "Car not found")
     return {"ok": True}
 
@@ -446,11 +467,24 @@ async def list_bookings():
     docs = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return docs
 
+@api.get("/bookings/new/count", dependencies=[Depends(require_admin)])
+async def new_bookings_count():
+    count = await db.bookings.count_documents({"status": "pending"})
+    return {"count": count}
+
+
 @api.post("/bookings/{booking_id}/status", dependencies=[Depends(require_admin)])
 async def update_status(booking_id: str, status: str):
     if status not in ("pending", "paid", "active", "returned", "cancelled"):
         raise HTTPException(400, "Bad status")
     await db.bookings.update_one({"id": booking_id}, {"$set": {"status": status}})
+    return {"ok": True}
+
+@api.delete("/bookings/{booking_id}", dependencies=[Depends(require_admin)])
+async def delete_booking(booking_id: str):
+    res = await db.bookings.delete_one({"id": booking_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Booking not found")
     return {"ok": True}
 
 # ---------- Leads ----------
@@ -463,6 +497,91 @@ async def create_lead(payload: LeadCreate):
 @api.get("/leads", dependencies=[Depends(require_admin)])
 async def list_leads():
     docs = await db.leads.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return docs
+
+@api.delete("/leads/{lead_id}", dependencies=[Depends(require_admin)])
+async def delete_lead(lead_id: str):
+    res = await db.leads.delete_one({"id": lead_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Lead not found")
+    return {"ok": True}
+
+# ---------- Reviews ----------
+@api.post("/reviews", dependencies=[Depends(get_current_user)])
+async def create_review(payload: ReviewCreate, user: dict = Depends(get_current_user)):
+    if payload.rating < 1 or payload.rating > 5:
+        raise HTTPException(400, "Rating must be 1-5")
+    # Проверяем что пользователь брал эту машину
+    booking = await db.bookings.find_one({"userId": user["id"], "carId": payload.car_id, "status": {"$in": ["returned", "paid", "active"]}})
+    if not booking:
+        raise HTTPException(403, "You can only review cars you have rented")
+    # Проверяем что ещё не оставлял отзыв
+    existing = await db.reviews.find_one({"userId": user["id"], "carId": payload.car_id})
+    if existing:
+        raise HTTPException(400, "You have already reviewed this car")
+    review = {
+        "id": str(__import__("uuid").uuid4()),
+        "carId": payload.car_id,
+        "userId": user["id"],
+        "userName": user.get("name", "User"),
+        "rating": payload.rating,
+        "comment": payload.comment,
+        "created_at": __import__("datetime").datetime.utcnow().isoformat(),
+    }
+    await db.reviews.insert_one(review)
+    # Обновляем средний рейтинг машины
+    all_reviews = await db.reviews.find({"carId": payload.car_id}, {"_id": 0}).to_list(1000)
+    avg = round(sum(r["rating"] for r in all_reviews) / len(all_reviews), 1)
+    await db.cars.update_one({"id": payload.car_id}, {"$set": {"rating": avg, "reviews": len(all_reviews)}})
+    return {"ok": True}
+
+@api.get("/reviews/{car_id}")
+async def get_reviews(car_id: str):
+    docs = await db.reviews.find({"carId": car_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return docs
+
+@api.get("/users", dependencies=[Depends(require_admin)])
+async def list_users():
+    docs = await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", -1).to_list(1000)
+    return docs
+
+class UserUpdateReq(BaseModel):
+    name: str | None = None
+    phone: str | None = None
+    role: str | None = None
+    blocked: bool | None = None
+    new_password: str | None = None
+
+@api.put("/users/{user_id}", dependencies=[Depends(require_admin)])
+async def update_user(user_id: str, req: UserUpdateReq):
+    update = {}
+    if req.name is not None: update["name"] = req.name
+    if req.phone is not None: update["phone"] = req.phone
+    if req.role is not None:
+        if req.role not in ("user", "admin"):
+            raise HTTPException(400, "Invalid role")
+        update["role"] = req.role
+    if req.blocked is not None: update["blocked"] = req.blocked
+    if req.new_password: update["password_hash"] = hash_pw(req.new_password)
+    if not update:
+        raise HTTPException(400, "Nothing to update")
+    res = await db.users.update_one({"id": user_id}, {"$set": update})
+    if res.matched_count == 0:
+        raise HTTPException(404, "User not found")
+    return {"ok": True}
+
+@api.delete("/users/{user_id}", dependencies=[Depends(require_admin)])
+async def delete_user(user_id: str, current: dict = Depends(require_admin)):
+    if user_id == current["id"]:
+        raise HTTPException(400, "Cannot delete yourself")
+    res = await db.users.delete_one({"id": user_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "User not found")
+    return {"ok": True}
+
+@api.get("/users/{user_id}/bookings", dependencies=[Depends(require_admin)])
+async def user_bookings(user_id: str):
+    docs = await db.bookings.find({"userId": user_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
     return docs
 
 # ---------- Chat ----------
